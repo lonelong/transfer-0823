@@ -1,0 +1,1476 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sepolia链转账和数据展示</title>
+  <script src="./node_modules/ethers/dist/ethers.umd.js"></script>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      min-height: 100vh;
+      padding: 20px;
+    }
+
+    .table-th {
+      text-align: left;
+      padding: 12px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      width: 80px;
+      border-bottom: 1px solid #ddd;
+    }
+
+    .transaction-table {
+      width: 100%;
+      border-collapse: collapse;
+      background: white;
+      border-radius: 10px;
+      overflow: hidden;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+      margin-top: 15px;
+    }
+
+    .transaction-table thead {
+      background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
+      color: white;
+    }
+
+    .transaction-table th {
+      padding: 15px 12px;
+      text-align: left;
+      font-weight: 600;
+      font-size: 14px;
+      border-bottom: 2px solid rgba(255, 255, 255, 0.2);
+    }
+
+    .transaction-table td {
+      padding: 12px;
+      border-bottom: 1px solid #e1e8ed;
+      font-size: 13px;
+      vertical-align: top;
+    }
+
+    .transaction-table tbody tr {
+      transition: all 0.3s ease;
+    }
+
+    .transaction-table tbody tr:hover {
+      background: #f8f9fa;
+      transform: scale(1.01);
+    }
+
+    .transaction-table tbody tr:nth-child(even) {
+      background: #fafbfc;
+    }
+
+    .transaction-hash {
+      font-family: 'Courier New', monospace;
+      font-size: 12px;
+      color: #4facfe;
+      word-break: break-all;
+      max-width: 150px;
+      display: block;
+    }
+
+    .transaction-address {
+      font-family: 'Courier New', monospace;
+      font-size: 12px;
+      color: #666;
+      word-break: break-all;
+      max-width: 120px;
+      display: block;
+    }
+
+    .transaction-amount {
+      font-weight: 600;
+      color: #2ed573;
+    }
+
+    .transaction-status {
+      padding: 4px 8px;
+      border-radius: 12px;
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+    }
+
+    .status-success {
+      white-space: nowrap;
+      background: #d4edda;
+      color: #155724;
+    }
+
+    .status-pending {
+      white-space: nowrap;
+      background: #fff3cd;
+      color: #856404;
+    }
+
+    .status-failed {
+      white-space: nowrap;
+      background: #f8d7da;
+      color: #721c24;
+    }
+
+    .container {
+      max-width: 1200px;
+      margin: 0 auto;
+      background: rgba(255, 255, 255, 0.95);
+      border-radius: 20px;
+      box-shadow: 0 20px 40px rgba(0, 0, 0, 0.1);
+      backdrop-filter: blur(10px);
+      overflow: hidden;
+    }
+
+    .header {
+      background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
+      color: white;
+      padding: 30px;
+      text-align: center;
+      position: relative;
+    }
+
+    .status-wallet-btn {
+      background: rgba(255, 255, 255, 0.2);
+      color: #333;
+      border: 2px solid rgba(255, 255, 255, 0.3);
+      padding: 6px 12px;
+      border-radius: 15px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.3s ease;
+      backdrop-filter: blur(10px);
+      margin-left: 10px;
+    }
+
+    .status-wallet-btn:hover {
+      background: rgba(255, 255, 255, 0.3);
+      border-color: rgba(255, 255, 255, 0.5);
+      transform: translateY(-1px);
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+    }
+
+    .status-wallet-btn.connected {
+      background: rgba(46, 213, 115, 0.3);
+      border-color: rgba(46, 213, 115, 0.5);
+    }
+
+    .status-wallet-btn.connected:hover {
+      background: rgba(46, 213, 115, 0.4);
+      border-color: rgba(46, 213, 115, 0.6);
+    }
+
+    .network-select {
+      background: rgba(255, 255, 255, 0.2);
+      color: #333;
+      border: 2px solid rgba(255, 255, 255, 0.3);
+      padding: 6px 12px;
+      border-radius: 15px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.3s ease;
+      backdrop-filter: blur(10px);
+      margin-left: 8px;
+      outline: none;
+    }
+
+    .network-select:hover {
+      background: rgba(255, 255, 255, 0.3);
+      border-color: rgba(255, 255, 255, 0.5);
+    }
+
+    .network-select option {
+      background: #333;
+      color: white;
+      padding: 8px;
+    }
+
+    .account-select {
+      background: rgba(255, 255, 255, 0.2);
+      color: #333;
+      border: 2px solid rgba(255, 255, 255, 0.3);
+      padding: 6px 12px;
+      border-radius: 15px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.3s ease;
+      backdrop-filter: blur(10px);
+      margin-left: 8px;
+      outline: none;
+      min-width: 150px;
+    }
+
+    .account-select:hover:not(:disabled) {
+      background: rgba(255, 255, 255, 0.3);
+      border-color: rgba(255, 255, 255, 0.5);
+    }
+
+    .account-select:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+
+    .account-select option {
+      background: #333;
+      color: white;
+      padding: 8px;
+    }
+
+    .header h1 {
+      font-size: 2.5rem;
+      margin-bottom: 10px;
+      text-shadow: 0 2px 4px rgba(0, 0, 0, 0.3);
+    }
+
+    .status-bar {
+      background: rgba(0, 0, 0, 0.1);
+      padding: 15px 30px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .status-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .status-indicator {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      background: #ff4757;
+      animation: pulse 2s infinite;
+    }
+
+    .status-indicator.connected {
+      background: #2ed573;
+    }
+
+    @keyframes pulse {
+      0% {
+        opacity: 1;
+      }
+
+      50% {
+        opacity: 0.5;
+      }
+
+      100% {
+        opacity: 1;
+      }
+    }
+
+    .main-content {
+      display: flex;
+      grid-template-columns: 1fr 1fr;
+      gap: 30px;
+      padding: 30px;
+    }
+
+    .main-content-left {
+      width: 320px;
+    }
+
+    .flex-1 {
+      flex: 1;
+    }
+
+    .section {
+      background: white;
+      border-radius: 15px;
+      padding: 25px;
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.1);
+      border: 1px solid rgba(0, 0, 0, 0.05);
+    }
+
+    .section-title {
+      font-size: 1.4rem;
+      margin-bottom: 20px;
+      color: #333;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .section-title::before {
+      content: "";
+      width: 4px;
+      height: 25px;
+      background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
+      border-radius: 2px;
+    }
+
+    .form-group {
+      margin-bottom: 20px;
+    }
+
+    .form-group label {
+      display: block;
+      margin-bottom: 8px;
+      font-weight: 600;
+      color: #555;
+    }
+
+    .form-group input,
+    .form-group textarea {
+      width: 100%;
+      padding: 12px 15px;
+      border: 2px solid #e1e8ed;
+      border-radius: 10px;
+      font-size: 14px;
+      transition: all 0.3s ease;
+      background: #fafbfc;
+    }
+
+    .form-group input:focus,
+    .form-group textarea:focus {
+      outline: none;
+      border-color: #4facfe;
+      background: white;
+      transform: translateY(-2px);
+      box-shadow: 0 8px 25px rgba(79, 172, 254, 0.2);
+    }
+
+    .form-group textarea {
+      resize: vertical;
+      min-height: 80px;
+    }
+
+    .btn {
+      background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
+      color: white;
+      border: none;
+      padding: 12px 25px;
+      border-radius: 10px;
+      font-size: 16px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.3s ease;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+
+    .btn:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 10px 25px rgba(79, 172, 254, 0.4);
+    }
+
+    .btn:disabled {
+      background: #ccc;
+      cursor: not-allowed;
+      transform: none;
+      box-shadow: none;
+    }
+
+    .btn-secondary {
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      margin-left: 10px;
+    }
+
+    .data-display {
+      background: #f8f9fa;
+      border-radius: 10px;
+      padding: 20px;
+      margin-top: 15px;
+      border-left: 4px solid #4facfe;
+      max-height: 600px;
+      overflow-y: auto;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+    }
+
+    .data-item {
+      margin-bottom: 15px;
+      padding: 15px;
+      background: white;
+      border-radius: 10px;
+      border: 1px solid #e1e8ed;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
+      transition: all 0.3s ease;
+      word-wrap: break-word;
+      overflow-wrap: break-word;
+      word-break: break-all;
+    }
+
+    .data-item:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.1);
+    }
+
+    .data-item strong {
+      color: #333;
+    }
+
+    .address-text {
+      color: #666;
+      font-family: 'Courier New', monospace;
+      font-size: 12px;
+      word-wrap: break-word;
+      overflow-wrap: break-word;
+      word-break: break-all;
+      display: inline-block;
+      max-width: 100%;
+    }
+
+    .loading {
+      text-align: center;
+      color: #666;
+      font-style: italic;
+      padding: 20px;
+      background: linear-gradient(135deg, #f8f9fa 0%, #e9ecef 100%);
+      border-radius: 10px;
+      border: 2px dashed #dee2e6;
+    }
+
+    .data-summary {
+      background: linear-gradient(135deg, #e3f2fd 0%, #bbdefb 100%);
+      padding: 15px;
+      border-radius: 10px;
+      margin-bottom: 15px;
+      border-left: 4px solid #2196f3;
+    }
+
+    .data-summary h3 {
+      margin: 0 0 10px 0;
+      color: #1976d2;
+      font-size: 16px;
+    }
+
+    .data-summary p {
+      margin: 5px 0;
+      color: #424242;
+      font-size: 14px;
+    }
+
+    .success {
+      color: #2ed573;
+      font-weight: 600;
+    }
+
+    .error {
+      color: #ff4757;
+      font-weight: 600;
+    }
+
+    .hash-link {
+      color: #4facfe;
+      text-decoration: none;
+      word-break: break-all;
+    }
+
+    .hash-link:hover {
+      text-decoration: underline;
+    }
+
+    .balance-display {
+      background: linear-gradient(135deg, #a8edea 0%, #fed6e3 100%);
+      padding: 15px;
+      border-radius: 10px;
+      margin: 15px 0;
+      text-align: center;
+    }
+
+    .balance-amount {
+      font-size: 1.5rem;
+      font-weight: bold;
+      color: #333;
+    }
+
+    @media (max-width: 768px) {
+      .main-content {
+        grid-template-columns: 1fr;
+        gap: 20px;
+        padding: 20px;
+      }
+
+      .header h1 {
+        font-size: 2rem;
+      }
+
+      .status-wallet-btn {
+        padding: 5px 10px;
+        font-size: 11px;
+        margin-left: 8px;
+      }
+
+      .network-select {
+        padding: 4px 8px;
+        font-size: 11px;
+        margin-left: 5px;
+      }
+
+      .account-select {
+        padding: 4px 8px;
+        font-size: 11px;
+        margin-left: 5px;
+        min-width: 120px;
+      }
+
+      .status-bar {
+        flex-direction: column;
+        align-items: stretch;
+      }
+
+      .status-item {
+        flex-wrap: wrap;
+        gap: 5px;
+      }
+
+      .transaction-table {
+        font-size: 12px;
+      }
+
+      .transaction-table th,
+      .transaction-table td {
+        padding: 8px 6px;
+        font-size: 11px;
+      }
+
+      .transaction-hash,
+      .transaction-address {
+        font-size: 10px;
+        max-width: 80px;
+      }
+
+      .transaction-table {
+        overflow-x: auto;
+      }
+    }
+  </style>
+</head>
+
+<body>
+  <div class="container">
+    <div class="header">
+      <h1>🚀 Sepolia链交互平台</h1>
+      <p>安全转账 · 实时数据 · 链上交互</p>
+    </div>
+
+    <div class="status-bar">
+      <div class="status-item">
+        <div class="status-indicator" id="connectionStatus"></div>
+        <span id="connectionText">未连接钱包</span>
+      </div>
+      <div class="status-item">
+        <span>网络: </span>
+        <select id="networkSelect" onchange="switchNetwork()" class="network-select">
+          <option value="sepolia">Sepolia 测试网</option>
+          <option value="mainnet">以太坊主网</option>
+          <option value="localhost">本地网络</option>
+        </select>
+      </div>
+      <div class="status-item">
+        <span>账户: </span>
+        <select id="accountSelect" onchange="switchAccount()" class="account-select" disabled>
+          <option value="">未连接</option>
+        </select>
+        <button class="status-wallet-btn" id="headerWalletBtn" onclick="toggleWalletConnection()">
+          🔗 连接钱包
+        </button>
+      </div>
+    </div>
+
+    <div class="main-content">
+      <div class="section main-content-left">
+        <h2 class="section-title">💸 转账功能</h2>
+
+        <div class="balance-display">
+          <div>当前余额</div>
+          <div class="balance-amount" id="currentBalance">-- ETH</div>
+        </div>
+
+        <div class="form-group">
+          <label for="toAddress">接收地址</label>
+          <input type="text" id="toAddress" placeholder="0x..." />
+        </div>
+
+        <div class="form-group">
+          <label for="amount">转账金额 (ETH)</label>
+          <input type="number" id="amount" placeholder="0.001" step="0.000001" />
+        </div>
+
+        <div class="form-group">
+          <label for="hexData">十六进制数据 (可选)</label>
+          <textarea id="hexData" placeholder="0x..."></textarea>
+        </div>
+
+        <!-- <button class="btn" onclick="connectWallet()">连接钱包</button> -->
+        <button class="btn btn-secondary" onclick="sendTransaction()">
+          发送交易
+        </button>
+
+        <div id="transactionResult" class="data-display" style="display: none">
+          <div id="transactionStatus"></div>
+        </div>
+      </div>
+
+      <div class="section flex-1">
+        <h2 class="section-title">📊 链上数据展示</h2>
+
+        <div class="form-group">
+          <label for="queryAddress">查询地址</label>
+          <input type="text" id="queryAddress" placeholder="输入要查询的地址" />
+        </div>
+
+        <div class="form-group">
+          <label for="blockNumber">区块号 (可选)</label>
+          <input type="number" id="blockNumber" placeholder="最新区块" />
+        </div>
+
+        <button class="btn" onclick="queryBalance()">查询余额</button>
+        <button class="btn btn-secondary" onclick="queryBlockInfo()">
+          查询区块
+        </button>
+        <button class="btn btn-secondary" onclick="getNativeTransfers()">
+          最新交易
+        </button>
+
+        <div class="data-display" id="queryResults">
+          <div class="loading">请选择查询操作</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let provider;
+    let signer;
+    let userAccount;
+    let providerHistory;
+    let currentNetwork = "sepolia";
+    let allAccounts = []; // 存储所有账户
+    const API_KEY = "A75XN25M48QE1KG39CX8FIK8PWW51HXVYS"; // 替换为你的Etherscan API密钥
+
+    // 网络配置
+    const NETWORKS = {
+      sepolia: {
+        name: "Sepolia 测试网",
+        chainId: "0xaa36a7",
+        rpcUrl: "https://sepolia.infura.io/v3/e3359d452ac74ce692aa6b895bc6bd97",
+        explorer: "https://sepolia.etherscan.io",
+        apiUrl: "https://api-sepolia.etherscan.io/api"
+      },
+      mainnet: {
+        name: "以太坊主网",
+        chainId: "0x1",
+        rpcUrl: "https://mainnet.infura.io/v3/e3359d452ac74ce692aa6b895bc6bd97",
+        explorer: "https://etherscan.io",
+        apiUrl: "https://api.etherscan.io/api"
+      },
+      localhost: {
+        name: "本地网络",
+        chainId: "0x539",
+        rpcUrl: "http://127.0.0.1:7545",
+      }
+    };
+
+    // 初始化
+    window.addEventListener("load", async () => {
+      if (typeof window.ethereum !== "undefined") {
+        // 初始化网络
+        await initializeNetwork(currentNetwork);
+
+        updateNetworkInfo();
+
+        // 检查是否已连接
+        const accounts = await window.ethereum.request({
+          method: "eth_accounts",
+        });
+        if (accounts.length > 0) {
+          // 如果已连接，检查网络是否匹配
+          const currentChainId = await window.ethereum.request({
+            method: "eth_chainId",
+          });
+          const network = NETWORKS[currentNetwork];
+
+          if (currentChainId === network.chainId) {
+            // 网络匹配，直接连接
+            await connectWallet();
+          } else {
+            // 网络不匹配，需要重新连接
+            console.log("检测到网络不匹配，需要重新连接");
+            updateHeaderWalletButton(false);
+          }
+        } else {
+          // 确保头部按钮显示正确状态
+          updateHeaderWalletButton(false);
+        }
+      } else {
+        document.getElementById("connectionText").textContent =
+          "请安装MetaMask";
+      }
+    });
+
+    async function connectWallet() {
+      try {
+        if (typeof window.ethereum === "undefined") {
+          alert("请先安装MetaMask钱包");
+          return;
+        }
+
+        // 获取当前选择的网络
+        const networkSelect = document.getElementById("networkSelect");
+        const selectedNetwork = networkSelect.value;
+
+        // 如果当前网络与选择的网络不同，先切换网络
+        if (selectedNetwork !== currentNetwork) {
+          await switchNetwork();
+        }
+
+        // 请求账户访问
+        const accounts = await window.ethereum.request({
+          method: "eth_requestAccounts",
+        });
+
+        // 获取所有账户
+        allAccounts = await window.ethereum.request({
+          method: "eth_accounts",
+        });
+
+        // 确保MetaMask切换到正确的网络
+        const network = NETWORKS[currentNetwork];
+
+        // 检查当前MetaMask的网络
+        const currentChainId = await window.ethereum.request({
+          method: "eth_chainId",
+        });
+
+        // 如果MetaMask的网络与选择的网络不同，需要切换
+        if (currentChainId !== network.chainId) {
+          try {
+            await window.ethereum.request({
+              method: "wallet_switchEthereumChain",
+              params: [{ chainId: network.chainId }],
+            });
+          } catch (error) {
+            // 如果网络不存在，添加网络
+            if (error.code === 4902) {
+              const networkParams = {
+                chainId: network.chainId,
+                chainName: network.name,
+                nativeCurrency: {
+                  name: "ETH",
+                  symbol: "ETH",
+                  decimals: 18,
+                },
+                rpcUrls: [network.rpcUrl],
+                blockExplorerUrls: [network.explorer],
+              };
+
+              // 本地网络不需要区块浏览器
+              if (currentNetwork === "localhost") {
+                delete networkParams.blockExplorerUrls;
+              }
+
+              await window.ethereum.request({
+                method: "wallet_addEthereumChain",
+                params: [networkParams],
+              });
+            } else {
+              throw error;
+            }
+          }
+        }
+
+        // 创建Web3Provider连接到用户的钱包
+        const web3Provider = new ethers.BrowserProvider(window.ethereum);
+        signer = await web3Provider.getSigner();
+        userAccount = accounts[0];
+
+        // 更新账户选择器
+        updateAccountSelector();
+
+        // 更新UI状态
+        document
+          .getElementById("connectionStatus")
+          .classList.add("connected");
+        document.getElementById("connectionText").textContent = "钱包已连接";
+
+        // 更新头部钱包按钮
+        updateHeaderWalletButton(true);
+
+        // 更新余额
+        await updateBalance();
+
+        // 自动填入查询地址
+        document.getElementById("queryAddress").value = userAccount;
+      } catch (error) {
+        console.error("连接钱包失败:", error);
+        alert("连接钱包失败: " + error.message);
+      }
+    }
+
+    function disconnectWallet() {
+      // 清除钱包连接状态
+      userAccount = null;
+      signer = null;
+      allAccounts = [];
+
+      // 更新UI状态
+      document
+        .getElementById("connectionStatus")
+        .classList.remove("connected");
+      document.getElementById("connectionText").textContent = "未连接钱包";
+      document.getElementById("currentBalance").textContent = "-- ETH";
+
+      // 清空账户选择器
+      clearAccountSelector();
+
+      // 更新头部钱包按钮
+      updateHeaderWalletButton(false);
+
+      // 清空查询地址
+      document.getElementById("queryAddress").value = "";
+    }
+
+    function updateHeaderWalletButton(isConnected) {
+      const headerBtn = document.getElementById("headerWalletBtn");
+      if (isConnected) {
+        headerBtn.textContent = "🔌 断开钱包";
+        headerBtn.classList.add("connected");
+      } else {
+        headerBtn.textContent = "🔗 连接钱包";
+        headerBtn.classList.remove("connected");
+      }
+    }
+
+    function toggleWalletConnection() {
+      if (userAccount && signer) {
+        // 如果已连接，则断开
+        disconnectWallet();
+      } else {
+        // 如果未连接，则连接
+        connectWallet();
+      }
+    }
+
+    async function updateBalance() {
+      if (!userAccount) return;
+
+      try {
+        const balance = await provider.getBalance(userAccount);
+        const balanceEth = ethers.formatEther(balance);
+        document.getElementById("currentBalance").textContent = `${parseFloat(
+          balanceEth
+        ).toFixed(6)} ETH`;
+      } catch (error) {
+        console.error("获取余额失败:", error);
+      }
+    }
+
+    async function initializeNetwork(networkKey) {
+      const network = NETWORKS[networkKey];
+      if (!network) {
+        console.error("未知网络:", networkKey);
+        return;
+      }
+
+      try {
+        // 设置provider
+        provider = new ethers.JsonRpcProvider(network.rpcUrl);
+
+        // 设置Etherscan provider（本地网络除外）
+        if (networkKey !== "localhost") {
+          const networkName = networkKey === "mainnet" ? "mainnet" : "sepolia";
+          providerHistory = new ethers.EtherscanProvider(networkName, API_KEY);
+        } else {
+          providerHistory = null;
+        }
+
+        currentNetwork = networkKey;
+        console.log(`已切换到网络: ${network.name}`);
+      } catch (error) {
+        console.error("初始化网络失败:", error);
+        alert(`初始化网络失败: ${error.message}`);
+      }
+    }
+
+    async function switchNetwork() {
+      const networkSelect = document.getElementById("networkSelect");
+      const selectedNetwork = networkSelect.value;
+
+      if (selectedNetwork === currentNetwork) {
+        return;
+      }
+
+      try {
+        // 如果钱包已连接，先断开
+        if (userAccount && signer) {
+          disconnectWallet();
+        }
+
+        // 初始化新网络
+        await initializeNetwork(selectedNetwork);
+
+        // 更新网络信息显示
+        updateNetworkInfo();
+
+        console.log(`网络已切换到: ${NETWORKS[selectedNetwork].name}`);
+      } catch (error) {
+        console.error("切换网络失败:", error);
+        alert(`切换网络失败: ${error.message}`);
+
+        // 恢复原来的选择
+        networkSelect.value = currentNetwork;
+      }
+    }
+
+    function updateNetworkInfo() {
+      const network = NETWORKS[currentNetwork];
+      if (network) {
+        document.getElementById("networkSelect").value = currentNetwork;
+      }
+    }
+
+    function updateAccountSelector() {
+      const accountSelect = document.getElementById("accountSelect");
+      accountSelect.innerHTML = "";
+
+      if (allAccounts.length > 0) {
+        accountSelect.disabled = false;
+
+        allAccounts.forEach((account, index) => {
+          const option = document.createElement("option");
+          option.value = account;
+          option.textContent = `${account.slice(0, 6)}...${account.slice(-4)}`;
+
+          // 如果是当前选中的账户，设置为选中状态
+          if (account === userAccount) {
+            option.selected = true;
+          }
+
+          accountSelect.appendChild(option);
+        });
+      } else {
+        accountSelect.disabled = true;
+        const option = document.createElement("option");
+        option.value = "";
+        option.textContent = "未连接";
+        accountSelect.appendChild(option);
+      }
+    }
+
+    function clearAccountSelector() {
+      const accountSelect = document.getElementById("accountSelect");
+      accountSelect.innerHTML = "";
+      accountSelect.disabled = true;
+
+      const option = document.createElement("option");
+      option.value = "";
+      option.textContent = "未连接";
+      accountSelect.appendChild(option);
+    }
+
+    // 切换账户
+    async function switchAccount() {
+      const accountSelect = document.getElementById("accountSelect");
+      const selectedAccount = accountSelect.value;
+
+      if (!selectedAccount || selectedAccount === userAccount) {
+        return;
+      }
+
+      try {
+        // 更新当前账户
+        userAccount = selectedAccount;
+
+        // 重新创建signer
+        const web3Provider = new ethers.BrowserProvider(window.ethereum);
+        signer = await web3Provider.getSigner(userAccount);
+
+        // 更新余额
+        await updateBalance();
+
+        // 更新查询地址
+        document.getElementById("queryAddress").value = userAccount;
+
+        console.log(`已切换到账户: ${userAccount.slice(0, 6)}...${userAccount.slice(-4)}`);
+      } catch (error) {
+        console.error("切换账户失败:", error);
+        alert("切换账户失败: " + error.message);
+      }
+    }
+
+    async function sendTransaction() {
+      const toAddress = document.getElementById("toAddress").value;
+      const amount = document.getElementById("amount").value;
+      const hexData = document.getElementById("hexData").value;
+
+      if (!signer) {
+        alert("请先连接钱包");
+        return;
+      }
+
+      if (!toAddress || !amount) {
+        alert("请填写接收地址和金额");
+        return;
+      }
+
+      try {
+        document.getElementById("transactionResult").style.display = "block";
+        document.getElementById("transactionStatus").innerHTML =
+          '<div class="loading">🔄 交易处理中...</div>';
+
+        const transaction = {
+          to: toAddress,
+          value: ethers.parseEther(amount),
+        };
+
+        if (hexData && hexData.trim()) {
+          transaction.data = hexData;
+        }
+
+        const tx = await signer.sendTransaction(transaction);
+
+        const network = NETWORKS[currentNetwork];
+        document.getElementById("transactionStatus").innerHTML = `
+                     <div class="success">✅ 交易已发送</div>
+                     <div class="data-item">
+                         <strong>交易哈希:</strong><br>
+                         <a href="${network.explorer}/tx/${tx.hash}" target="_blank" class="hash-link">${tx.hash}</a>
+                     </div>
+                     <div class="loading">⏳ 等待确认...</div>
+                 `;
+
+        // 等待交易确认
+        const receipt = await tx.wait(2);
+
+        console.log("交易确认tx:", tx);
+        console.log("交易确认receipt:", receipt);
+
+        document.getElementById("transactionStatus").innerHTML = `
+                     <div class="success">✅ 交易确认成功</div>
+                     <div class="data-item">
+                         <strong>交易哈希:</strong><br>
+                         <a href="${network.explorer}/tx/${tx.hash
+          }" target="_blank" class="hash-link">${tx.hash}</a>
+                     </div>
+                    <div class="data-item">
+                        <strong>From:</strong><br>
+                        <span class="address-text">${tx.from}</span>
+                    </div>
+                     <div class="data-item">
+                        <strong>To:</strong><br>
+                        <span class="address-text">${tx.to}</span>
+                    </div>
+                     <div class="data-item">
+                        <strong>十六进制数据:</strong> ${tx.data}
+                    </div>
+                    <div class="data-item">
+                        <strong>区块号:</strong> ${receipt.blockNumber}
+                    </div>
+                    <div class="data-item">
+                        <strong>Gas使用:</strong> ${receipt.gasUsed.toString()}
+                    </div>
+                `;
+
+        // 更新余额
+        await updateBalance();
+
+        // 清空表单
+        document.getElementById("toAddress").value = "";
+        document.getElementById("amount").value = "";
+        document.getElementById("hexData").value = "";
+      } catch (error) {
+        console.error("交易失败:", error);
+        document.getElementById("transactionStatus").innerHTML = `
+                    <div class="error">❌ 交易失败</div>
+                    <div class="data-item">
+                        <strong>错误信息:</strong> ${error.message}
+                    </div>
+                `;
+      }
+    }
+
+    async function queryBalance() {
+      const address = document.getElementById("queryAddress").value;
+
+      if (!address) {
+        alert("请输入要查询的地址");
+        return;
+      }
+
+      try {
+        document.getElementById("queryResults").innerHTML =
+          '<div class="loading">🔍 查询中...</div>';
+
+        const balance = await provider.getBalance(address);
+        const balanceEth = ethers.formatEther(balance);
+
+        const network = NETWORKS[currentNetwork];
+        document.getElementById("queryResults").innerHTML = `
+                     <div class="data-summary">
+                         <h3>📊 地址信息</h3>
+                         <p><strong>地址:</strong> <a href="${network.explorer}/address/${address}" target="_blank" class="hash-link">${address}</a></p>
+                         <p><strong>余额:</strong> <span class="transaction-amount">${balanceEth} ETH</span></p>
+                     </div>
+                 `;
+      } catch (error) {
+        console.error("查询余额失败:", error);
+        document.getElementById("queryResults").innerHTML = `
+                    <div class="error">❌ 查询失败: ${error.message}</div>
+                `;
+      }
+    }
+
+    async function queryBlockInfo() {
+      const blockNumber = document.getElementById("blockNumber").value;
+
+      try {
+        document.getElementById("queryResults").innerHTML =
+          '<div class="loading">🔍 查询中...</div>';
+
+        const block = blockNumber
+          ? await provider.getBlock(parseInt(blockNumber))
+          : await provider.getBlock("latest");
+
+        const network = NETWORKS[currentNetwork];
+        document.getElementById("queryResults").innerHTML = `
+                     <div class="data-summary">
+                         <h3>🔗 区块信息</h3>
+                         <p><strong>区块号:</strong> ${block.number}</p>
+                         <p><strong>区块哈希:</strong> <a href="${network.explorer}/block/${block.hash}" target="_blank" class="hash-link">${block.hash}</a></p>
+                         <p><strong>时间戳:</strong> ${new Date(block.timestamp * 1000).toLocaleString()}</p>
+                         <p><strong>交易数量:</strong> <span class="transaction-amount">${block.transactions.length}</span></p>
+                         <p><strong>Gas使用:</strong> ${block.gasUsed.toString()}</p>
+                         <p><strong>Gas限制:</strong> ${block.gasLimit.toString()}</p>
+                     </div>
+                 `;
+      } catch (error) {
+        console.error("查询区块失败:", error);
+        document.getElementById("queryResults").innerHTML = `
+                    <div class="error">❌ 查询失败: ${error.message}</div>
+                `;
+      }
+    }
+
+    // 获取交易历史
+    async function getTransactions() {
+      try {
+        const address = document.getElementById("queryAddress").value;
+        // 获取最近的10笔交易记录
+        //   const history = await provider.getHistory(address);
+        //   const history = await provider.fetch();
+        //   const filter = {
+        //     address: address,
+        //     fromBlock: 9016940, // 可指定起始区块，0代表从创世区块开始
+        //     toBlock: "latest", // 'latest'为最新区块
+        //   };
+        //   const history = await provider.getLogs(filter);
+        // 获取该地址的所有日志（适用于ERC20代币等）
+        //   const history = await provider.getLogs(filter);
+        //   console.log(history);
+
+        // 打印每笔交易的简要信息
+        history.forEach((tx, index) => {
+          console.log(`Transaction #${index + 1}`);
+          console.log(`Hash: ${tx.hash}`);
+          console.log(`Block Number: ${tx.blockNumber}`);
+          console.log(`Timestamp: ${new Date(tx.timestamp * 1000)}`);
+          console.log(`From: ${tx.from}`);
+          console.log(`To: ${tx.to}`);
+          console.log(`Value: ${ethers.utils.formatEther(tx.value)} ETH`);
+          console.log("---------------------------");
+        });
+      } catch (error) {
+        console.error("Error fetching transactions:", error);
+      }
+    }
+
+    async function queryLatestTransactions() {
+      try {
+        const address = document.getElementById("queryAddress").value;
+        document.getElementById("queryResults").innerHTML =
+          '<div class="loading">🔍 获取最新交易...</div>';
+        const latestBlock = await provider.getBlock(9074096, true);
+        const transactions = [];
+        const txHash =
+          "0xd98188cf27554ff354191414eaf33001124833f6a36c117681b8b432016e427e";
+        const tx = await provider.getTransaction(txHash); // 获取交易详情
+        transactions.push(tx);
+        //   for (let txHash of latestBlock.transactions) {
+        //     const tx = await provider.getTransaction(txHash); // 获取交易详情
+        //     // 判断交易的发送者是否是输入的钱包地址
+        //     if (tx.from.toLowerCase() === address.toLowerCase()) {
+        //       transactions.push(tx.hash); // 收集交易哈希
+        //     }
+        //   }
+
+        let html =
+          '<div style="margin-bottom: 15px;"><strong>最新交易记录:</strong></div>';
+
+        const network = NETWORKS[currentNetwork];
+        for (const tx of transactions) {
+          html += `
+                         <div class="data-item">
+                             <strong>交易哈希:</strong><br>
+                             <a href="${network.explorer}/tx/${tx.hash
+            }" target="_blank" class="hash-link">${tx.hash
+            }</a><br>
+                            <strong>从:</strong> ${tx.from}<br>
+                            <strong>到:</strong> ${tx.to || "合约创建"}<br>
+                            <strong>金额:</strong> ${ethers.formatEther(
+              tx.value || 0
+            )} ETH
+                        </div>
+                    `;
+        }
+
+        document.getElementById("queryResults").innerHTML = html;
+      } catch (error) {
+        console.error("查询交易失败:", error);
+        document.getElementById("queryResults").innerHTML = `
+                    <div class="error">❌ 查询失败: ${error.message}</div>
+                `;
+      }
+    }
+
+    async function getLastTran() {
+      allTransactions = [];
+      const address = document.getElementById("queryAddress").value;
+      let blockCount = 100;
+      try {
+        const currentBlock = await provider.getBlockNumber();
+        //   const startBlock = Math.max(0, currentBlock - blockCount);
+        const startBlock = 9074008;
+
+        console.log(`查询从区块 ${startBlock} 到 ${currentBlock} 的转账记录`);
+
+        // 分批查询以避免超时
+        const batchSize = 100;
+        const batches = Math.ceil(blockCount / batchSize);
+
+        for (let i = 0; i < batches; i++) {
+          const batchStart = startBlock + i * batchSize;
+          const batchEnd = Math.min(batchStart + batchSize - 1, currentBlock);
+
+          console.log(
+            `查询批次 ${i + 1}/${batches}: 区块 ${batchStart} - ${batchEnd}`
+          );
+
+          console.log(address);
+
+          // 查询入账交易
+          const incomingFilter = {
+            fromBlock: batchStart,
+            toBlock: batchEnd,
+            to: address,
+          };
+
+          // 查询出账交易
+          const outgoingFilter = {
+            fromBlock: batchStart,
+            toBlock: batchEnd,
+            from: address,
+          };
+
+          try {
+            //   const [incomingTxs, outgoingTxs] = await Promise.all([
+            //     provider.getLogs(incomingFilter),
+            //     provider.getLogs(outgoingFilter),
+            //   ]);
+
+            const outgoingTxs = await provider.getLogs(outgoingFilter);
+
+            console.log(`批次 ${i + 1} 出账: ${outgoingTxs}`);
+
+            // 获取实际的交易详情
+            for (const log of [...outgoingTxs]) {
+              try {
+                const tx = await provider.getTransaction(log.transactionHash);
+                if (
+                  tx &&
+                  (tx.to?.toLowerCase() === address.toLowerCase() ||
+                    tx.from?.toLowerCase() === address.toLowerCase())
+                ) {
+                  // 避免重复
+                  if (!allTransactions.find((t) => t.hash === tx.hash)) {
+                    allTransactions.push(tx);
+                  }
+                }
+              } catch (error) {
+                console.warn("获取交易详情失败:", log.transactionHash, error);
+              }
+            }
+          } catch (error) {
+            console.warn(`批次 ${i + 1} 查询失败:`, error);
+          }
+
+          // 更新进度
+          // updateProgress(i + 1, batches);
+
+          // 避免请求过于频繁
+          if (i < batches - 1) {
+            await new Promise((resolve) => setTimeout(resolve, 100));
+          }
+        }
+
+        // 按时间倒序排序
+        allTransactions.sort(
+          (a, b) => (b.blockNumber || 0) - (a.blockNumber || 0)
+        );
+        console.log(
+          `共找到 ${allTransactions.length} 条相关转账记录`,
+          allTransactions
+        );
+
+        // displayResults(allTransactions, address);
+        // showStats(allTransactions, address);
+
+        if (allTransactions.length === 0) {
+          console.log("未找到相关转账记录");
+        } else {
+          console.log(`找到 ${allTransactions.length} 条转账记录`);
+          // document.getElementById("exportBtn").style.display = "inline-block";
+        }
+      } catch (error) {
+        console.error("查询失败:", error);
+      } finally {
+        showLoading(false);
+      }
+    }
+
+    async function getNativeTransfers() {
+      try {
+        const address = document.getElementById("queryAddress").value;
+        // 获取所有交易历史
+        let page = 1; // 当前页码
+        const pageSize = 10; // 每页显示的交易数量
+
+        const network = NETWORKS[currentNetwork];
+        const baseUrl = network.apiUrl;
+        const url = `${baseUrl}?module=account&action=txlist&address=${address}&startblock=0&endblock=99999999&page=${page}&offset=${pageSize}&sort=desc&apikey=${API_KEY}`;
+        const response = await fetch(url);
+        const data = await response.json();
+        console.log("Etherscan 返回的数据:", data);
+
+        let html = `
+  <table class="transaction-table">
+    <thead>
+      <tr>
+        <th>交易哈希</th>
+        <th>发送方</th>
+        <th>接收方</th>
+        <th>金额</th>
+        <th>输入数据</th>
+        <th>状态</th>
+        <th>区块号</th>
+      </tr>
+    </thead>
+    <tbody>
+`;
+
+        for (const tx of data.result) {
+          const statusClass = tx.txreceipt_status === "1" ? "status-success" :
+            tx.txreceipt_status === "0" ? "status-failed" : "status-pending";
+          const statusText = tx.txreceipt_status === "1" ? "成功" :
+            tx.txreceipt_status === "0" ? "失败" : "待确认";
+
+          html += `
+     <tr>
+       <td>
+         <a href="${network.explorer}/tx/${tx.hash}" target="_blank" class="transaction-hash">
+           ${tx.hash}
+         </a>
+       </td>
+      <td>
+        <span class="transaction-address">${tx.from}</span>
+      </td>
+      <td>
+        <span class="transaction-address">${tx.to || "合约创建"}</span>
+      </td>
+      <td>
+        <span class="transaction-amount">${ethers.formatEther(tx.value || 0)} ETH</span>
+      </td>
+      <td>
+        <span class="transaction-address">
+          ${tx.input === "0x" ? "无" : (tx.input && tx.input.length > 46
+              ? tx.input.slice(0, 46) + "..."
+              : tx.input || "无")}
+        </span>
+      </td>
+      <td>
+        <span class="transaction-status ${statusClass}">${statusText}</span>
+      </td>
+      <td>
+        <span class="transaction-address">${tx.blockNumber || "未知"}</span>
+      </td>
+    </tr>
+  `;
+        }
+
+        html += `
+    </tbody>
+  </table>
+  <div style="margin-top: 15px; text-align: center; color: #666; font-size: 14px;">
+    共显示 ${data.result.length} 条交易记录
+  </div>
+`;
+
+        document.getElementById("queryResults").innerHTML = html;
+      } catch (error) {
+        console.error("查询交易失败:", error);
+        document.getElementById("queryResults").innerHTML = `
+                    <div class="error">❌ 查询失败: ${error.message}</div>
+                `;
+      }
+    }
+
+    // 监听账户变化
+    if (window.ethereum) {
+      window.ethereum.on("accountsChanged", async (accounts) => {
+        if (accounts.length === 0) {
+          // 用户断开连接
+          disconnectWallet();
+        } else {
+          // 账户变化，更新账户列表
+          allAccounts = accounts;
+
+          if (userAccount && signer) {
+            // 如果当前已连接，检查新账户是否在列表中
+            if (accounts.includes(userAccount)) {
+              // 当前账户仍然可用，更新账户选择器
+              updateAccountSelector();
+            } else {
+              // 当前账户不可用，切换到第一个可用账户
+              userAccount = accounts[0];
+              const web3Provider = new ethers.BrowserProvider(window.ethereum);
+              signer = await web3Provider.getSigner();
+              updateAccountSelector();
+              await updateBalance();
+              document.getElementById("queryAddress").value = userAccount;
+            }
+          } else {
+            // 如果未连接，更新账户选择器但不自动连接
+            updateAccountSelector();
+          }
+        }
+      });
+
+      window.ethereum.on("chainChanged", (chainId) => {
+        // 网络变化，检查是否需要更新当前网络
+        const network = NETWORKS[currentNetwork];
+        if (chainId !== network.chainId) {
+          // 如果MetaMask切换到了不同的网络，断开连接
+          console.log("MetaMask网络已变化，断开连接");
+          disconnectWallet();
+        }
+      });
+    }
+  </script>
+</body>
